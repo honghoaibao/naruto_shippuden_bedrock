@@ -1,0 +1,43 @@
+GÓI ADD-ON NARUTO SHIPPUDEN - GIAI ĐOẠN 3: HỆ THỐNG 12 GIA TỘC & SỬA ICON PACK (v1.0.3 - BEDROCK 26.10)
+====================================================================================================
+
+1. SỬA TRIỆT ĐỂ LỖI ẢNH ĐẠI DIỆN ADD-ON (pack_icon.png):
+   - Chuyển cả hai ảnh Naruto_BP/pack_icon.png và Naruto_RP/pack_icon.png sang chuẩn PNG 24-bit RGB
+     đặc 100% (color_type=2, 256x256, không alpha trong suốt, không interlaced, không metadata thừa)
+     để hiển thị ổn định trên Android, iOS và Windows Bedrock 26.10.
+   - Cung cấp thêm file cài nhanh `.mcaddon` sạch (chỉ chứa Naruto_BP/ và Naruto_RP/ ngay ở gốc,
+     KHÔNG kèm file .txt ở gốc để tránh lỗi trình nhập pack).
+   - Nâng version gói lên [1, 0, 3] để Minecraft làm mới bộ nhớ đệm icon.
+
+2. HOÀN THIỆN GIAI ĐOẠN 3 - HỆ THỐNG 12 GIA TỘC (Naruto_BP/scripts/clans/):
+   - clan_data.js: Dữ liệu 12 gia tộc (tổng tỉ lệ Gacha chính xác 100%), rarity, nguyên tố ưu tiên,
+     nội tại, điểm yếu và chiêu độc quyền.
+   - clan_passives.js: Tick nội tại mỗi 20 ticks (1s) cho toàn bộ 12 tộc, bao gồm:
+     * Uchiha (Sharingan tự thức tỉnh ở Genin/10 kill, -10% CD, +15% Hỏa Độn, buff Huyết Nguyệt)
+     * Senju (+20% Max HP / +4 tim ở Jonin+, +20% Max Chakra, +25% hồi máu tự nhiên & thức ăn)
+     * Uzumaki (+35% Max Chakra, +25% hồi Chakra, giảm kiệt sức, 4 phân thân, +30% thuần phục Vĩ Thú)
+     * Hyuga (Byakugan bẩm sinh, tay không +4 dmg & trừ 8 Chakra địch, khóa Sharingan/Susanoo)
+     * Hatake (-20% XP/Ryo học Jutsu, +15% dmg kiếm/Kunai, -10% Max Chakra)
+     * Kaguya (-15% dmg cận chiến, -30% dmg rơi, -15% Ảo thuật)
+     * Nara (+20% XP nhiệm vụ, phát hiện bóng tối/đêm/Huyết Nguyệt -> -15% hao Chakra & +20% trói)
+     * Akimichi (+2 tim tối đa, đổi thanh Đói lấy dmg cận chiến, ăn 1.4x độ no)
+     * Yamanaka (+25% hiệu quả/kháng Ảo thuật, aura hồi máu đồng đội 8 block, tối đa 9 tim)
+     * Aburame (miễn Poison, giảm dmg nhện, 25% ký sinh bọ hút Chakra 3s, +15% dmg lửa)
+     * Inuzuka (cường hóa Sói đã thuần hóa dùng filter `is_tamed`: Strength I, Speed I, Resistance I, +12 HP)
+     * Dân thường (-15% giá Shop, tự chọn nguyên tố ở Genin, +7 SP mỗi lần thăng Rank)
+   - clan_hooks.js: Hook sạch `world.beforeEvents.entityHurt`, `entityHitEntity`, `entityDie`,
+     `itemCompleteUse` và chặn Friendly Fire PvP an toàn (chống lỗi read-only damage runtime).
+   - clan_ui.js: UI Chọn/Quay Gacha (tôn trọng `gacha_clan_only`), Bách khoa 12 Gia Tộc,
+     Chọn 6 Làng Shinobi, và Hồ Sơ + Cộng SP chi tiết.
+
+3. CÁCH CÀI ĐẶT SẠCH (BẮT BUỘC ĐỂ HIỆN ICON MỚI):
+   - Bước 1: Mở Minecraft -> Settings -> Storage -> XÓA toàn bộ gói Naruto Shippuden cũ (v1.0.0/1.0.1/1.0.2)
+     trong cả Behavior Packs, Resource Packs và Cached Data.
+   - Bước 2: Mở trực tiếp file `naruto_shippuden_bedrock_26_10_v1_0_3.mcaddon` (hoặc giải nén file .zip
+     rồi copy đúng 2 thư mục `Naruto_BP` và `Naruto_RP` vào development_behavior_packs / development_resource_packs).
+   - Bước 3: Bật cả BP và RP trong thế giới -> kiểm tra icon Huy hiệu Lá vàng (BP) và Rasengan xanh (RP).
+   - Lệnh test nhanh (Operator):
+     * /scriptevent naruto:starter
+     * /scriptevent naruto:clan_reset
+     * /scriptevent naruto:clan_set uchiha   (thay bằng mã tộc bất kỳ)
+     * /scriptevent naruto:test_xp 150

@@ -1,0 +1,219 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.naruto_ninja_scroll.first_person": {
+      "loop": true,
+      "bones": {
+        "hold_root": {
+          "position": [
+            0.5,
+            4.2,
+            -3.0
+          ],
+          "rotation": [
+            12,
+            -26,
+            20
+          ],
+          "scale": 0.92
+        }
+      }
+    },
+    "animation.naruto_ninja_scroll.third_person": {
+      "loop": true,
+      "bones": {
+        "hold_root": {
+          "position": [
+            0.0,
+            2.0,
+            -2.5
+          ],
+          "rotation": [
+            18,
+            -12,
+            14
+          ],
+          "scale": 0.95
+        }
+      }
+    },
+    "animation.naruto_ninja_scroll.idle": {
+      "loop": true,
+      "bones": {
+        "tassel_bone": {
+          "rotation": [
+            "math.sin(q.life_time * 115) * 6",
+            0,
+            "math.cos(q.life_time * 85) * 4"
+          ]
+        },
+        "ofuda_tag": {
+          "rotation": [
+            "math.sin(q.life_time * 135 + 1.0) * 8",
+            0,
+            "math.cos(q.life_time * 95) * 5"
+          ]
+        }
+      }
+    },
+    "animation.naruto_jutsu_caster.first_person": {
+      "loop": true,
+      "bones": {
+        "hold_root": {
+          "position": [
+            0.8,
+            5.2,
+            -3.2
+          ],
+          "rotation": [
+            8,
+            -22,
+            6
+          ],
+          "scale": 0.85
+        }
+      }
+    },
+    "animation.naruto_jutsu_caster.third_person": {
+      "loop": true,
+      "bones": {
+        "hold_root": {
+          "position": [
+            0.0,
+            3.2,
+            -3.2
+          ],
+          "rotation": [
+            10,
+            0,
+            0
+          ],
+          "scale": 0.82
+        }
+      }
+    },
+    "animation.naruto_jutsu_caster.idle": {
+      "loop": true,
+      "bones": {
+        "seal_core": {
+          "position": [
+            0,
+            "math.sin(q.life_time * 180) * 0.25",
+            0
+          ],
+          "rotation": [
+            "q.life_time * 35",
+            "q.life_time * 75",
+            0
+          ]
+        },
+        "ofuda_orbit": {
+          "rotation": [
+            0,
+            "-q.life_time * 48",
+            0
+          ]
+        },
+        "rune_ring_inner": {
+          "rotation": [
+            0,
+            "q.life_time * 95",
+            0
+          ]
+        },
+        "rune_ring_outer": {
+          "rotation": [
+            0,
+            "-q.life_time * 55",
+            0
+          ]
+        }
+      }
+    },
+    "animation.naruto_chakra_focus.first_person": {
+      "loop": true,
+      "bones": {
+        "hold_root": {
+          "position": [
+            0.6,
+            5.4,
+            -3.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": 0.92
+        }
+      }
+    },
+    "animation.naruto_chakra_focus.third_person": {
+      "loop": true,
+      "bones": {
+        "hold_root": {
+          "position": [
+            0.0,
+            4.0,
+            -3.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": 0.95
+        }
+      }
+    },
+    "animation.naruto_chakra_focus.spin": {
+      "loop": true,
+      "bones": {
+        "orb_core": {
+          "rotation": [
+            "q.life_time * 165",
+            "q.life_time * 240",
+            0
+          ],
+          "scale": "1.0 + math.sin(q.life_time * 360) * 0.06"
+        },
+        "swirl_shell_1": {
+          "rotation": [
+            "-q.life_time * 195",
+            "q.life_time * 140",
+            0
+          ]
+        },
+        "swirl_shell_2": {
+          "rotation": [
+            "q.life_time * 145",
+            "-q.life_time * 185",
+            0
+          ],
+          "scale": "1.0 + math.sin(q.life_time * 270 + 1.0) * 0.07"
+        },
+        "wind_ring_1": {
+          "rotation": [
+            0,
+            "q.life_time * 260",
+            0
+          ]
+        },
+        "wind_ring_2": {
+          "rotation": [
+            0,
+            "-q.life_time * 220",
+            0
+          ]
+        },
+        "orb_sparks": {
+          "rotation": [
+            "q.life_time * 65",
+            "q.life_time * 120",
+            0
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+item.naruto:ninja_scroll.name=Cuộn Bí Kíp Ninja
+item.naruto:jutsu_caster.name=Ấn Ký Nhẫn Thuật
+item.naruto:chakra_focus.name=Ngọc Tập Trung Chakra
+item.naruto:chakra_paper.name=Giấy Quỳ Chakra
+item.naruto:clan_reroll_scroll.name=Cuộn Đổi Gia Tộc
+item.naruto:susanoo_essence.name=Tinh Hoa Susanoo
+item.naruto:edo_scroll.name=Cuộn Uế Thổ Chuyển Sinh
+item.naruto:dna_extractor.name=Ống Thu Mẫu Sinh Học
+item.naruto:dna_sample.name=Mẫu Gen Linh Hồn
+item.naruto:bijuu_seal_scroll.name=Cuộn Phong Ấn Vĩ Thú
+item.naruto:bijuu_release_scroll.name=Cuộn Giải Ấn Vĩ Thú
+item.naruto:blood_eye_essence.name=Huyết Nhãn Chi Tinh
+item.naruto:ancient_rinnegan.name=Mắt Luân Hồi Cổ
+item.naruto:obito_mask.name=Mặt Nạ Hư Hóa
+item.naruto:akatsuki_compass.name=La Bàn Truy Tung
+item.naruto:weather_charm.name=Bùa Điều Khiển Thiên Thời
+item.naruto:akatsuki_summon_scroll.name=Cuộn Triệu Hồi Akatsuki
+
+tile.naruto:chakra_ore.name=Quặng Chakra
+tile.naruto:deepslate_chakra_ore.name=Quặng Chakra Đá Phiến Sâu
+
+entity.naruto:susanoo_avatar.name=Hóa Thân Susanoo
+entity.naruto:edo_ninja.name=Uế Thổ Chuyển Sinh
+entity.naruto:tornado_core.name=Lõi Lốc Xoáy
+entity.naruto:exam_proctor.name=Giám Khảo Kỳ Thi

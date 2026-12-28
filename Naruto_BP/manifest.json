@@ -1,0 +1,58 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Naruto Shippuden [BP]",
+    "description": "Behavior Pack Naruto Shippuden cho Minecraft Bedrock 26.10 (Giai đoạn 3 - 12 Gia Tộc, Script API 2.6.0, v1.0.3).",
+    "uuid": "8d4a7c2e-1b9f-4e6a-9c3d-5f2a8b1e4d70",
+    "version": [
+      1,
+      0,
+      3
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      10
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "3f9b2a1c-7d4e-48b0-a61e-9c8d7e6f5a41",
+      "version": [
+        1,
+        0,
+        3
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "6e1d8b4f-2a5c-4f3e-8b7a-1d9c6e4f2a82",
+      "version": [
+        1,
+        0,
+        3
+      ],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "c4b9e2a1-5f8d-43c7-9a2e-7b6d4f1e8c93",
+      "version": [
+        1,
+        0,
+        3
+      ]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.6.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.0.0"
+    }
+  ]
+}

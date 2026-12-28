@@ -1,0 +1,25 @@
+item.naruto:ninja_scroll.name=Ninja Secret Scroll
+item.naruto:jutsu_caster.name=Jutsu Seal Caster
+item.naruto:chakra_focus.name=Chakra Focus Orb
+item.naruto:chakra_paper.name=Chakra Nature Paper
+item.naruto:clan_reroll_scroll.name=Clan Reroll Scroll
+item.naruto:susanoo_essence.name=Susanoo Essence
+item.naruto:edo_scroll.name=Edo Tensei Scroll
+item.naruto:dna_extractor.name=Bio-Sample Extractor
+item.naruto:dna_sample.name=Soul DNA Sample
+item.naruto:bijuu_seal_scroll.name=Tailed Beast Sealing Scroll
+item.naruto:bijuu_release_scroll.name=Tailed Beast Release Scroll
+item.naruto:blood_eye_essence.name=Crimson Eye Essence
+item.naruto:ancient_rinnegan.name=Ancient Rinnegan Eye
+item.naruto:obito_mask.name=Phase Mask
+item.naruto:akatsuki_compass.name=Tracking Compass
+item.naruto:weather_charm.name=Weather Charm
+item.naruto:akatsuki_summon_scroll.name=Akatsuki Summon Scroll
+
+tile.naruto:chakra_ore.name=Chakra Ore
+tile.naruto:deepslate_chakra_ore.name=Deepslate Chakra Ore
+
+entity.naruto:susanoo_avatar.name=Susanoo Avatar
+entity.naruto:edo_ninja.name=Reanimated Ninja
+entity.naruto:tornado_core.name=Tornado Core
+entity.naruto:exam_proctor.name=Exam Proctor

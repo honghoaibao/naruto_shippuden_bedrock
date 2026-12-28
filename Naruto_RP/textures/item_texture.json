@@ -1,0 +1,15 @@
+{
+  "resource_pack_name": "naruto_rp",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "naruto_ninja_scroll": {
+      "textures": "textures/items/ninja_scroll"
+    },
+    "naruto_jutsu_caster": {
+      "textures": "textures/items/jutsu_caster"
+    },
+    "naruto_chakra_focus": {
+      "textures": "textures/items/chakra_focus"
+    }
+  }
+}
