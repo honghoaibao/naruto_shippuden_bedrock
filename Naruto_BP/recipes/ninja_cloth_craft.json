@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shaped":{"description":{"identifier":"naruto:ninja_cloth_craft"},"tags":["crafting_table"],"pattern":["SS","SS"],"key":{"S":{"item":"minecraft:string"}},"result":{"item":"naruto:ninja_cloth","count":2}}}

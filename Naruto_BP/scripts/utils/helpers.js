@@ -1,5 +1,5 @@
 import { world } from "@minecraft/server";
-import { SPAWN_SAFE_RADIUS } from "../config/constants.js";
+import { SPAWN_SAFE_RADIUS, WORLD_DP } from "../config/constants.js";
 
 export function parseJsonSafe(raw, fallback) {
     if (typeof raw !== "string" || raw.length === 0) {
@@ -20,7 +20,7 @@ export function isNearSpawnSafeZone(dimension, location) {
     if (dimension.id !== "minecraft:overworld") {
         return false;
     }
-    const rawCenter = world.getDynamicProperty("naruto:spawn_center");
+    const rawCenter = world.getDynamicProperty(WORLD_DP.SPAWN_CENTER);
     const center = parseJsonSafe(rawCenter, null);
     if (!center) {
         return false;
@@ -51,4 +51,8 @@ export function makeProgressBar(current, max, length = 10) {
     const ratio = clamp(current / safeMax, 0, 1);
     const filled = Math.round(ratio * length);
     return "█".repeat(filled) + "░".repeat(Math.max(0, length - filled));
+}
+
+export function isLowMobileMode() {
+    return String(world.getDynamicProperty(WORLD_DP.PERF_MODE) ?? "normal") === "low_mobile";
 }

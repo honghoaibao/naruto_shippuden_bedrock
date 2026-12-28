@@ -1,14 +1,58 @@
 import { world } from "@minecraft/server";
 import { PLAYER_DP, WORLD_DP } from "../config/constants.js";
+import { isLowMobileMode } from "../utils/helpers.js";
 import { getPlayerJsonArray } from "../utils/storage.js";
 
-// Lưu trữ tạm thời trong bộ nhớ (không phát sinh Dynamic Property mới)
-const aburameParasiteMap = new Map(); // targetEntityId -> { ownerId, ticksLeft, isPlayerTarget }
-const senjuRegenCounterMap = new Map(); // playerId -> seconds counter
-const yamanakaAuraCounterMap = new Map(); // playerId -> seconds counter
-const uzumakiCombatHungerMap = new Map(); // playerId -> ticks counter
-const akimichiCombatHungerMap = new Map(); // playerId -> ticks counter
-const lastDarkStateMap = new Map(); // playerId -> boolean
+const aburameParasiteMap = new Map();
+const senjuRegenCounterMap = new Map();
+const yamanakaAuraCounterMap = new Map();
+const uzumakiCombatHungerMap = new Map();
+const akimichiCombatHungerMap = new Map();
+const lastDarkStateMap = new Map();
+
+const NON_SHADING_TOKENS = [
+    "water",
+    "torch",
+    "lantern",
+    "glass",
+    "tall_grass",
+    "short_grass",
+    "grass_path",
+    "fern",
+    "snow_layer",
+    "vine",
+    "web",
+    "flower",
+    "poppy",
+    "dandelion",
+    "tulip",
+    "orchid",
+    "daisy",
+    "cornflower",
+    "sapling",
+    "carpet",
+    "torchflower",
+    "rail"
+];
+
+function isOpaqueShadeBlock(block) {
+    if (!block || block.isAir) {
+        return false;
+    }
+    const id = String(block.typeId ?? "").toLowerCase();
+    return !NON_SHADING_TOKENS.some((tok) => id.includes(tok));
+}
+
+function ensureEffect(entity, effectId, durationTicks, amplifier, minRemaining = 40) {
+    try {
+        const existing = entity.getEffect(effectId);
+        if (!existing || existing.amplifier !== amplifier || existing.duration < minRemaining) {
+            entity.addEffect(effectId, durationTicks, { amplifier, showParticles: false });
+        }
+    } catch {
+        // Bỏ qua nếu entity không hỗ trợ hiệu ứng
+    }
+}
 
 export function getPlayerClanId(player) {
     return String(player.getDynamicProperty(PLAYER_DP.CLAN) ?? "civilian");
@@ -40,7 +84,7 @@ export function isUnderShadeOrCanopy(player) {
                 break;
             }
             const block = dim.getBlock({ x: bx, y, z: bz });
-            if (block && !block.isAir && block.typeId !== "minecraft:water") {
+            if (isOpaqueShadeBlock(block)) {
                 return true;
             }
         }
@@ -50,9 +94,6 @@ export function isUnderShadeOrCanopy(player) {
     return false;
 }
 
-/**
- * Kiểm tra trạng thái bóng tối cho tộc Nara (đêm, Huyết Nguyệt, dưới tán cây/mái, hoặc hang sâu Y <= 55).
- */
 export function isPlayerInDarknessOrShade(player) {
     if (isBloodMoonActive()) {
         return { active: true, reason: "Huyết Nguyệt" };
@@ -73,17 +114,13 @@ export function getNaraDarknessCached(playerId) {
     return lastDarkStateMap.get(playerId) === true;
 }
 
-// ======================================================
-// CÁC HÀM HỆ SỐ DÙNG CHUNG CHO GIAI ĐOẠN 4 - 10
-// ======================================================
-
 export function getClanCooldownMultiplier(player) {
     const clan = getPlayerClanId(player);
     let mult = 1.0;
     if (clan === "uchiha") {
         mult *= 0.90;
         if (isBloodMoonActive()) {
-            mult *= 0.95; // Buff thêm nhẹ trong đêm Huyết Nguyệt
+            mult *= 0.95;
         }
     }
     return mult;
@@ -171,10 +208,10 @@ export function getClanGenjutsuEffectiveness(player) {
 export function getClanGenjutsuResistanceMultiplier(player) {
     const clan = getPlayerClanId(player);
     if (clan === "yamanaka") {
-        return 0.75; // Giảm 25% thời lượng dính ảo thuật
+        return 0.75;
     }
     if (clan === "inuzuka") {
-        return 1.10; // Chịu lâu hơn 10%
+        return 1.10;
     }
     return 1.0;
 }
@@ -237,9 +274,6 @@ export function checkUchihaSharinganAwakening(player) {
     return false;
 }
 
-/**
- * Truy vấn toàn bộ Sói thuần hóa (minecraft:is_tamed chuẩn 26.10) thuộc sở hữu người chơi Inuzuka.
- */
 export function getInuzukaTamedWolves(player, maxDistance = 24) {
     const results = [];
     try {
@@ -275,18 +309,20 @@ export function registerAburameParasite(targetEntity, ownerPlayer) {
     aburameParasiteMap.set(targetEntity.id, {
         ownerId: ownerPlayer.id,
         entity: targetEntity,
-        ticksLeft: 3, // 3 giây (tick mỗi 20 ticks)
+        ticksLeft: 3,
         isPlayerTarget: targetEntity.typeId === "minecraft:player"
     });
     ownerPlayer.sendMessage("§2[Aburame] §fBọ Kikaichu đã ký sinh mục tiêu (hút Chakra trong 3s)!");
-    try {
-        targetEntity.dimension.spawnParticle("minecraft:basic_smoke_particle", {
-            x: targetEntity.location.x,
-            y: targetEntity.location.y + 1.0,
-            z: targetEntity.location.z
-        });
-    } catch {
-        // Bỏ qua lỗi hạt
+    if (!isLowMobileMode()) {
+        try {
+            targetEntity.dimension.spawnParticle("minecraft:basic_smoke_particle", {
+                x: targetEntity.location.x,
+                y: targetEntity.location.y + 1.0,
+                z: targetEntity.location.z
+            });
+        } catch {
+            // Bỏ qua lỗi hạt
+        }
     }
 }
 
@@ -320,7 +356,7 @@ export function cleanupClanEffects(player) {
     if (!player?.isValid) {
         return;
     }
-    const effectNames = ["health_boost", "speed", "resistance"];
+    const effectNames = ["health_boost", "speed", "resistance", "jump_boost", "hunger"];
     for (const name of effectNames) {
         try {
             player.removeEffect(name);
@@ -335,9 +371,6 @@ export function cleanupClanEffects(player) {
     lastDarkStateMap.delete(player.id);
 }
 
-/**
- * Chạy mỗi 20 ticks (1 giây) cho toàn bộ người chơi — đúng ngân sách hiệu năng Master Prompt.
- */
 export function processClanPassivesTick(player, currentTick, inCombat = false) {
     if (!player?.isValid) {
         return;
@@ -345,6 +378,7 @@ export function processClanPassivesTick(player, currentTick, inCombat = false) {
     const clan = getPlayerClanId(player);
     const rankIndex = Number(player.getDynamicProperty(PLAYER_DP.RANK_INDEX) ?? 0);
     const statTai = Number(player.getDynamicProperty(PLAYER_DP.STAT_TAI) ?? 0);
+    const lowMobile = isLowMobileMode();
 
     // 1. Uchiha: Kiểm tra thức tỉnh Sharingan tự động
     if (clan === "uchiha") {
@@ -353,8 +387,8 @@ export function processClanPassivesTick(player, currentTick, inCombat = false) {
 
     // 2. Senju: +20% Max HP (+4 tim ở Jonin+) & hồi máu tự nhiên nhanh hơn +25%
     if (clan === "senju") {
-        const hbAmp = rankIndex >= 3 ? 1 : 0; // amp 0 = +4 HP (+2 tim), amp 1 = +8 HP (+4 tim)
-        player.addEffect("health_boost", 80, { amplifier: hbAmp, showParticles: false });
+        const hbAmp = rankIndex >= 3 ? 1 : 0;
+        ensureEffect(player, "health_boost", 160, hbAmp, 40);
 
         const counter = (senjuRegenCounterMap.get(player.id) ?? 0) + 1;
         if (counter >= 4) {
@@ -392,7 +426,7 @@ export function processClanPassivesTick(player, currentTick, inCombat = false) {
 
     // 5. Akimichi: +2 tim tối đa (+4 HP), hao đói nhanh hơn 25% khi giao tranh
     if (clan === "akimichi") {
-        player.addEffect("health_boost", 80, { amplifier: 0, showParticles: false });
+        ensureEffect(player, "health_boost", 160, 0, 40);
         if (inCombat) {
             const c = (akimichiCombatHungerMap.get(player.id) ?? 0) + 1;
             if (c >= 8) {
@@ -457,16 +491,15 @@ export function processClanPassivesTick(player, currentTick, inCombat = false) {
         }
     }
 
-    // 10. Inuzuka: Buff tốc chạy chủ nhân & cường hóa Sói đã thuần hóa (is_tamed)
-    if (clan === "inuzuka") {
+    // 10. Inuzuka: Quét & buff Sói thuần hóa mỗi 2 giây (40 ticks) để tối ưu hiệu năng
+    if (clan === "inuzuka" && currentTick % 40 === 0) {
         const wolves = getInuzukaTamedWolves(player, 24);
         for (const wolf of wolves) {
-            // Strength I, Speed I, Resistance I, Health Boost (bội 4 HP -> amp 2 = +12 HP)
-            wolf.addEffect("strength", 80, { amplifier: 0, showParticles: false });
-            wolf.addEffect("speed", 80, { amplifier: 0, showParticles: false });
-            wolf.addEffect("resistance", 80, { amplifier: 0, showParticles: false });
-            wolf.addEffect("health_boost", 80, { amplifier: 2, showParticles: false });
-            if (currentTick % 40 === 0) {
+            ensureEffect(wolf, "strength", 160, 0, 40);
+            ensureEffect(wolf, "speed", 160, 0, 40);
+            ensureEffect(wolf, "resistance", 160, 0, 40);
+            ensureEffect(wolf, "health_boost", 160, 2, 40);
+            if (!lowMobile) {
                 try {
                     wolf.dimension.spawnParticle("minecraft:heart_particle", {
                         x: wolf.location.x,
@@ -480,26 +513,28 @@ export function processClanPassivesTick(player, currentTick, inCombat = false) {
         }
     }
 
-    // 11. Tính gộp mức Speed an toàn (Inuzuka + chỉ số Thể Thuật stat_tai mỗi 15 điểm)
-    const taiSpeedTier = Math.floor(statTai / 15); // 0..3
+    // 11. Tính gộp mức Speed/Jump an toàn
+    const taiSpeedTier = Math.floor(statTai / 15);
     const inuzukaBonus = clan === "inuzuka" ? 1 : 0;
     const speedLevel = Math.min(2, Math.max(taiSpeedTier, inuzukaBonus));
     if (speedLevel > 0) {
-        player.addEffect("speed", 60, { amplifier: speedLevel - 1, showParticles: false });
+        ensureEffect(player, "speed", 100, speedLevel - 1, 30);
     }
-    const taiJumpTier = Math.floor(statTai / 25); // 0..2
+    const taiJumpTier = Math.floor(statTai / 25);
     if (taiJumpTier > 0) {
-        player.addEffect("jump_boost", 60, { amplifier: Math.min(1, taiJumpTier - 1), showParticles: false });
+        ensureEffect(player, "jump_boost", 100, Math.min(1, taiJumpTier - 1), 30);
     }
 }
 
-/**
- * Xử lý bọ ký sinh Kikaichu của Aburame mỗi 20 ticks (1s).
- */
 export function processAburameParasitesTick() {
+    const allowFf = Boolean(world.getDynamicProperty(WORLD_DP.FRIENDLY_FIRE));
     for (const [targetId, data] of aburameParasiteMap.entries()) {
         const target = data.entity;
         if (!target?.isValid || data.ticksLeft <= 0) {
+            aburameParasiteMap.delete(targetId);
+            continue;
+        }
+        if (data.isPlayerTarget && !allowFf) {
             aburameParasiteMap.delete(targetId);
             continue;
         }
@@ -515,7 +550,6 @@ export function processAburameParasitesTick() {
             drained = Math.min(5, cur);
             target.setDynamicProperty(PLAYER_DP.CHAKRA, Math.max(0, cur - drained));
         } else {
-            // Với mob Minecraft không có Chakra, rút máu nhẹ 2 dmg (1 tim) và chuyển thành Chakra
             drained = 5;
             try {
                 target.applyDamage(2, { cause: "magic", damagingEntity: owner });

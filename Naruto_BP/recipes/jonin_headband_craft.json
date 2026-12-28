@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shaped":{"description":{"identifier":"naruto:jonin_headband_craft"},"tags":["crafting_table"],"pattern":["NNN"," I "],"key":{"N":{"item":"naruto:ninja_cloth"},"I":{"item":"naruto:chakra_iron_ingot"}},"result":{"item":"naruto:jonin_headband","count":1}}}

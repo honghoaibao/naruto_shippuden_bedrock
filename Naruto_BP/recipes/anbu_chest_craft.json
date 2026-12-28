@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shaped":{"description":{"identifier":"naruto:anbu_chest_craft"},"tags":["crafting_table"],"pattern":["N N","CIC","NNN"],"key":{"N":{"item":"naruto:ninja_cloth"},"C":{"item":"naruto:chakra_iron_ingot"},"I":{"item":"minecraft:iron_chestplate"}},"result":{"item":"naruto:anbu_chest","count":1}}}

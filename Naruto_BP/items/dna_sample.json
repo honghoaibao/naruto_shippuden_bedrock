@@ -1,0 +1,1 @@
+{"format_version":"1.26.10","minecraft:item":{"description":{"identifier":"naruto:dna_sample","menu_category":{"category":"items"}},"components":{"minecraft:display_name":{"value":"item.naruto:dna_sample.name"},"minecraft:icon":{"textures":{"default":"naruto_dna_sample"}},"minecraft:max_stack_size":16,"minecraft:hand_equipped":false}}}

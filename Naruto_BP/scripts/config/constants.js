@@ -112,6 +112,93 @@ export const ELEMENT_DISPLAY_NAMES = {
     none: "Chưa mở"
 };
 
+export const JUTSU_DISPLAY_NAMES = {
+    "naruto:fireball_jutsu": "Hào Hỏa Cầu",
+    "naruto:phoenix_flower": "Phượng Tiên Hỏa",
+    "naruto:ash_pile_burning": "Hôi Tích Thiêu",
+    "naruto:majestic_flame": "Hào Hỏa Diệt Khước",
+    "naruto:water_dragon": "Thủy Long Đạn",
+    "naruto:water_wall": "Thủy Trận Bích",
+    "naruto:water_prison": "Thủy Lao Thuật",
+    "naruto:great_waterfall": "Đại Bạo Thủy Xung Ba",
+    "naruto:wind_blade": "Phong Đao",
+    "naruto:great_breakthrough": "Đại Đột Phá",
+    "naruto:vacuum_wave": "Chân Không Ba",
+    "naruto:rasenshuriken": "Phong Độn: Loạn Lý Thủ Lý Kiếm",
+    "naruto:chidori": "Chidori (Lôi Thiết)",
+    "naruto:chidori_stream": "Thiên Điểu Lưu",
+    "naruto:lightning_clone": "Lôi Độn Phân Thân",
+    "naruto:black_lightning": "Hắc Lôi: Báo Đen",
+    "naruto:earth_wall": "Thổ Lưu Bích",
+    "naruto:swamp_underworld": "Nham Túc Chi Thuật",
+    "naruto:hiding_in_earth": "Thổ Trung Ánh Ngư",
+    "naruto:earth_dragon_bomb": "Thổ Long Đạn",
+    "naruto:shunshin": "Thuấn Thân Thuật",
+    "naruto:substitution": "Thế Thân Thuật",
+    "naruto:rasengan": "Rasengan",
+    "naruto:giant_rasengan": "Đại Ngọc Rasengan",
+    "naruto:shadow_clone": "Phân Thân Ảnh",
+    "naruto:hiraishin": "Phi Lôi Thần"
+};
+
+export const KEKKEI_DISPLAY_NAMES = {
+    sharingan: "Sharingan",
+    mangekyo_sharingan: "Mangekyo Sharingan",
+    eternal_mangekyo: "Vĩnh Cửu Mangekyo",
+    byakugan: "Byakugan",
+    rinnegan: "Rinnegan",
+    mokuton: "Mộc Độn",
+    hyoton: "Băng Độn",
+    yoton: "Dung Độn"
+};
+
+export const DISASTER_DISPLAY_NAMES = {
+    none: "Không có",
+    blood_moon: "Huyết Nguyệt",
+    sandstorm: "Bão Cát",
+    blizzard: "Bão Tuyết",
+    meteor_shower: "Mưa Thiên Thạch",
+    fog: "Sương Mù",
+    storm: "Bão Lôi",
+    earthquake: "Động Đất",
+    eclipse: "Nhật Thực"
+};
+
+export const EXAM_STATUS_DISPLAY_NAMES = {
+    none: "Chưa vượt qua",
+    chunin_ready: "Đủ điều kiện Chunin",
+    jonin_ready: "Đủ điều kiện Jonin",
+    kage_ready: "Đủ điều kiện Kage"
+};
+
+export const PERF_MODE_LABELS = {
+    normal: "Bình thường",
+    low_mobile: "Tối ưu Mobile (ít hạt)"
+};
+
+export const STARTER_KIT_LABELS = {
+    minimal: "Cơ bản (Bí Kíp + Ấn Ký)",
+    standard: "Đầy đủ (+ Ngọc Chakra)"
+};
+
+export function getJutsuDisplayName(jutsuId) {
+    const key = String(jutsuId ?? "").trim();
+    if (!key) {
+        return "Chưa chọn";
+    }
+    return JUTSU_DISPLAY_NAMES[key] ?? key.replace(/^naruto:/, "").replace(/_/g, " ");
+}
+
+export function getKekkeiDisplayName(kekkeiId) {
+    const key = String(kekkeiId ?? "").trim().toLowerCase();
+    return KEKKEI_DISPLAY_NAMES[key] ?? key.replace(/_/g, " ");
+}
+
+export function getDisasterDisplayName(disasterId) {
+    const key = String(disasterId ?? "none").trim().toLowerCase();
+    return DISASTER_DISPLAY_NAMES[key] ?? key.replace(/_/g, " ");
+}
+
 export const PLAYER_TAGS = {
     CLAN_CHOSEN: "naruto:clan_chosen",
     ADMIN: "naruto_admin"

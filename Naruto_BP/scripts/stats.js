@@ -2,6 +2,7 @@ import { MAX_STAT_VALUE, PLAYER_DP } from "./config/constants.js";
 import { getRankInfo } from "./rank.js";
 import { clamp } from "./utils/helpers.js";
 import { getClanChakraCostMultiplier } from "./clans/clan_passives.js";
+import { getEquipmentChakraCostMultiplier, getEquipmentMaxChakraMultiplier } from "./items/equipment_system.js";
 
 export function computeMaxChakra(player) {
     const rankIndex = Number(player.getDynamicProperty(PLAYER_DP.RANK_INDEX) ?? 0);
@@ -26,6 +27,7 @@ export function computeMaxChakra(player) {
         maxChakra = Math.round(maxChakra * 1.15);
     }
 
+    maxChakra = Math.round(maxChakra * getEquipmentMaxChakraMultiplier(player));
     const usableMax = Math.max(20, maxChakra - Math.max(0, reserved));
     player.setDynamicProperty(PLAYER_DP.MAX_CHAKRA, usableMax);
 
@@ -58,7 +60,8 @@ export function getChakraCostMultiplier(player) {
     const medDiscount = Math.min(0.20, statMed * 0.004);
     const rankDiscount = rankIndex >= 4 ? 0.15 : 0;
     const clanMult = getClanChakraCostMultiplier(player);
-    return clamp((1 - medDiscount - rankDiscount) * clanMult, 0.45, 1.0);
+    const eqMult = getEquipmentChakraCostMultiplier(player);
+    return clamp((1 - medDiscount - rankDiscount) * clanMult * eqMult, 0.40, 1.0);
 }
 
 export function getStatBonuses(player) {

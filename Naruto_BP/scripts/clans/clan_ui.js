@@ -5,7 +5,8 @@ import {
     PLAYER_DP,
     PLAYER_TAGS,
     VILLAGE_DISPLAY_NAMES,
-    WORLD_DP
+    WORLD_DP,
+    getKekkeiDisplayName
 } from "../config/constants.js";
 import { getRyo } from "../currency.js";
 import { getRankInfo } from "../rank.js";
@@ -78,10 +79,6 @@ function finalizeClanAssignment(player, clanId, usedScroll = false) {
     );
 }
 
-/**
- * Menu chính Chọn / Quay Gacha 12 Gia Tộc.
- * Tuân thủ thiết lập WORLD_DP.GACHA_CLAN_ONLY.
- */
 export async function openClanSelectionMenu(player, bypassCost = false) {
     if (!player?.isValid) {
         return;
@@ -97,8 +94,8 @@ export async function openClanSelectionMenu(player, bypassCost = false) {
             .title("Đổi Gia Tộc")
             .body(
                 `Bạn đang thuộc tộc ${getClanColoredName(currentClan.id)}.\n\n` +
-                `§eCần §fCuộn Đổi Gia Tộc (naruto:clan_reroll_scroll) §eđể quay hoặc đổi tộc mới.\n` +
-                `§7(Cuộn Đổi Gia Tộc sẽ có tại Chợ Đen / Giai đoạn 4, hoặc dùng /scriptevent naruto:clan_reset khi test.)`
+                `§eCần §fCuộn Đổi Gia Tộc §eđể quay hoặc đổi tộc mới.\n` +
+                `§7(Admin có thể cấp trong Bảng Điều Khiển Admin.)`
             )
             .button("Xem Chi Tiết 12 Gia Tộc")
             .button("Đóng");
@@ -165,7 +162,11 @@ async function openPickClanListMenu(player, useScroll) {
     form.button("Quay lại");
 
     const res = await form.show(player);
-    if (res.canceled || res.selection === CLAN_ORDER.length) {
+    if (res.canceled) {
+        return;
+    }
+    if (res.selection === CLAN_ORDER.length) {
+        await openClanSelectionMenu(player, false);
         return;
     }
 
@@ -236,9 +237,6 @@ export async function openVillageSelectionMenu(player) {
     player.sendMessage(`§a[Làng] §fBạn đã chuyển về §e${VILLAGE_DISPLAY_NAMES[chosen]}§f.`);
 }
 
-/**
- * UI Hồ Sơ Ninja, Chi Tiết Gia Tộc & Cộng Điểm Tiềm Năng (SP).
- */
 export async function openClanDetailAndStatsMenu(player) {
     if (!player?.isValid) {
         return;
@@ -260,7 +258,9 @@ export async function openClanDetailAndStatsMenu(player) {
         ? elements.map((e) => ELEMENT_DISPLAY_NAMES[e] ?? e).join(", ")
         : "Chưa kiểm tra (dùng Giấy quỳ khi lên Genin)";
     const kekkei = getPlayerJsonArray(player, PLAYER_DP.KEKKEI_GENKAI);
-    const kekkeiText = kekkei.length > 0 ? kekkei.join(", ") : "Chưa có";
+    const kekkeiText = kekkei.length > 0
+        ? kekkei.map((k) => getKekkeiDisplayName(k)).join(", ")
+        : "Chưa có";
     const sharinganStage = Number(player.getDynamicProperty(PLAYER_DP.SHARINGAN_STAGE) ?? 0);
 
     const nin = Number(player.getDynamicProperty(PLAYER_DP.STAT_NIN) ?? 0);

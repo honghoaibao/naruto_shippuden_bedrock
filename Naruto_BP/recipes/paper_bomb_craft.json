@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shapeless":{"description":{"identifier":"naruto:paper_bomb_craft"},"tags":["crafting_table"],"ingredients":[{"item":"minecraft:paper"},{"item":"minecraft:gunpowder"},{"item":"naruto:chakra_shard"}],"result":{"item":"naruto:paper_bomb","count":4}}}

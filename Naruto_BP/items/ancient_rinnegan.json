@@ -1,0 +1,1 @@
+{"format_version":"1.26.10","minecraft:item":{"description":{"identifier":"naruto:ancient_rinnegan","menu_category":{"category":"items"}},"components":{"minecraft:display_name":{"value":"item.naruto:ancient_rinnegan.name"},"minecraft:icon":{"textures":{"default":"naruto_ancient_rinnegan"}},"minecraft:max_stack_size":1,"minecraft:hand_equipped":false}}}

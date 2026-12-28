@@ -1,17 +1,39 @@
-import { world } from "@minecraft/server";
+import {
+    CommandPermissionLevel,
+    ItemStack,
+    PlayerPermissionLevel,
+    world
+} from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
-import { CLAN_DISPLAY_NAMES, PLAYER_DP, PLAYER_TAGS, WORLD_DP } from "./config/constants.js";
+import {
+    CLAN_DISPLAY_NAMES,
+    PERF_MODE_LABELS,
+    PLAYER_DP,
+    PLAYER_TAGS,
+    STARTER_KIT_LABELS,
+    WORLD_DP,
+    getJutsuDisplayName
+} from "./config/constants.js";
 import { getRyo } from "./currency.js";
-import { getRankInfo, tryPromoteRank } from "./rank.js";
+import { addNinjaXp, getRankInfo, tryPromoteRank } from "./rank.js";
 import { computeMaxChakra } from "./stats.js";
 import { getPlayerSettings, setPlayerSettings } from "./utils/storage.js";
 import { parseJsonSafe } from "./utils/helpers.js";
+import { cleanupClanEffects } from "./clans/clan_passives.js";
 import {
     openClanDetailAndStatsMenu,
     openClanSelectionMenu,
     openClanWikiMenu
 } from "./clans/clan_ui.js";
+import { openJutsuLibraryMenu } from "./jutsus/jutsu_ui.js";
+import { unlockAllJutsusAndElementsForTest } from "./jutsus/jutsu_engine.js";
+import { givePhase4TestKit } from "./items/equipment_system.js";
 
+const ADMIN_CMD_STRINGS = new Set(["gamedirectors", "admin", "host", "owner"]);
+
+/**
+ * Kiểm tra quyền Admin tương thích đầy đủ @minecraft/server 2.6.0 (không dùng player.isOp() đã bị xóa).
+ */
 export function isPlayerAdmin(player) {
     if (!player?.isValid) {
         return false;
@@ -20,17 +42,22 @@ export function isPlayerAdmin(player) {
         return true;
     }
     try {
-        if (typeof player.isOp === "function" && player.isOp()) {
+        const perm = player.playerPermissionLevel;
+        if (perm === PlayerPermissionLevel.Operator || perm === 2) {
+            return true;
+        }
+        if (typeof perm === "string" && perm.toLowerCase() === "operator") {
             return true;
         }
     } catch {
-        // Fallback cho Bedrock 26.10 nếu đổi permission API
+        // Tiếp tục kiểm tra commandPermissionLevel
     }
     try {
-        if (typeof player.commandPermissionLevel === "number" && player.commandPermissionLevel >= 1) {
+        const cmdPerm = player.commandPermissionLevel;
+        if (typeof cmdPerm === "number" && cmdPerm >= CommandPermissionLevel.GameDirectors) {
             return true;
         }
-        if (typeof player.playerPermissionLevel === "number" && player.playerPermissionLevel >= 2) {
+        if (typeof cmdPerm === "string" && ADMIN_CMD_STRINGS.has(cmdPerm.toLowerCase())) {
             return true;
         }
     } catch {
@@ -47,6 +74,26 @@ function inventoryHasItem(container, typeId) {
         }
     }
     return false;
+}
+
+export function giveItemSafely(player, typeId, amount = 1) {
+    if (!player?.isValid) {
+        return false;
+    }
+    const inv = player.getComponent("inventory")?.container;
+    if (!inv) {
+        return false;
+    }
+    try {
+        const stack = new ItemStack(typeId, amount);
+        const leftover = inv.addItem(stack);
+        if (leftover && leftover.amount > 0) {
+            player.dimension.spawnItem(leftover, player.location);
+        }
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 export function giveStarterItems(player, skipIfPresent = true) {
@@ -68,7 +115,7 @@ export function giveStarterItems(player, skipIfPresent = true) {
         if (skipIfPresent && inventoryHasItem(inv, typeId)) {
             continue;
         }
-        player.runCommand(`give @s ${typeId} 1`);
+        giveItemSafely(player, typeId, 1);
     }
 }
 
@@ -77,7 +124,6 @@ export async function openNinjaScrollMenu(player) {
         return;
     }
 
-    // Lần đầu mở Cuộn Bí Kíp nếu chưa chọn/quay Gia Tộc -> mở thẳng màn hình chọn tộc
     if (!player.hasTag(PLAYER_TAGS.CLAN_CHOSEN)) {
         await openClanSelectionMenu(player, false);
         if (!player.hasTag(PLAYER_TAGS.CLAN_CHOSEN)) {
@@ -102,6 +148,7 @@ export async function openNinjaScrollMenu(player) {
             `§bChakra: §f${chakra}/${maxChakra} §7| §6Ryo: §f${ryo}\n` +
             `§aXP: §f${xp} §7| §dĐiểm SP khả dụng: §f${sp}`
         )
+        .button("Kho Nhẫn Thuật & Quick Slots (26 chiêu)")
         .button("Hồ Sơ Gia Tộc & Cộng Chỉ Số (SP)")
         .button("Quay / Đổi Gia Tộc & Bách Khoa 12 Tộc")
         .button("Thăng Cấp Ninja (Rank)")
@@ -114,24 +161,26 @@ export async function openNinjaScrollMenu(player) {
     }
 
     if (res.selection === 0) {
-        await openClanDetailAndStatsMenu(player);
+        await openJutsuLibraryMenu(player);
     } else if (res.selection === 1) {
-        await openClanSelectionMenu(player, false);
+        await openClanDetailAndStatsMenu(player);
     } else if (res.selection === 2) {
+        await openClanSelectionMenu(player, false);
+    } else if (res.selection === 3) {
         const promo = tryPromoteRank(player);
         if (promo.ok) {
             player.sendMessage(`§a[Thăng Cấp] §fChúc mừng bạn đạt rank §e${promo.rank.name} §f(+${promo.spGained} SP)!`);
         } else {
             player.sendMessage(`§c[Thăng Cấp] §f${promo.reason}`);
         }
-    } else if (res.selection === 3) {
-        await openPersonalSettingsMenu(player);
     } else if (res.selection === 4) {
+        await openPersonalSettingsMenu(player);
+    } else if (res.selection === 5) {
         if (!isPlayerAdmin(player)) {
-            player.sendMessage("§c[Admin] §fBạn cần quyền Operator hoặc tag 'naruto_admin' để mở bảng này.");
+            player.sendMessage("§c[Admin] §fBạn cần quyền Operator (bật trong menu thế giới) hoặc tag 'naruto_admin'.");
             return;
         }
-        await openAdminPanelMenu(player);
+        await openAdminHubMenu(player);
     }
 }
 
@@ -157,20 +206,81 @@ async function openPersonalSettingsMenu(player) {
         mobileAimAssist: Boolean(mobileAimAssist)
     });
 
+    let aimNote = "";
     try {
         const aimAssist = player.getAimAssist?.();
-        if (aimAssist) {
+        if (aimAssist && typeof aimAssist.set === "function") {
             if (mobileAimAssist) {
-                aimAssist.setAimAssist?.({ angle: 18, distance: 24 });
+                aimAssist.set({
+                    presetId: "minecraft:aim_assist_default",
+                    distance: 24,
+                    viewAngle: { x: 18, y: 18 }
+                });
             } else {
-                aimAssist.clearAimAssist?.();
+                aimAssist.set(undefined);
             }
         }
     } catch {
-        // Bỏ qua nếu thiết bị không hỗ trợ aim assist
+        aimNote = " §7(Thiết bị hoặc thế giới chưa hỗ trợ preset Aim Assist.)";
     }
 
-    player.sendMessage("§a[Cài Đặt] §fĐã lưu cấu hình cá nhân.");
+    player.sendMessage(`§a[Cài Đặt] §fĐã lưu cấu hình cá nhân.${aimNote}`);
+}
+
+async function openAdminHubMenu(player) {
+    const form = new ActionFormData()
+        .title("Quản Trị Naruto Shippuden")
+        .body("Chọn chức năng quản trị thế giới hoặc công cụ kiểm thử:")
+        .button("Thiết Lập Thế Giới (Luật chơi & Hiệu năng)")
+        .button("Cấp Đủ Bộ Vật Phẩm (Bí Kíp, Ấn Ký, Ngọc Chakra)")
+        .button("Cấp 1 Cuộn Đổi Gia Tộc")
+        .button("Cấp Gói Trang Bị Giai Đoạn 4 (Test)")
+        .button("Mở Khóa 5 Nguyên Tố & 26 Nhẫn Thuật (Test)")
+        .button("Cộng +200 XP Thử Nghiệm")
+        .button("Mở Khóa Kỳ Thi Chunin / Jonin (Test)")
+        .button("Reset Gia Tộc Bản Thân")
+        .button("Quay Lại");
+
+    const res = await form.show(player);
+    if (res.canceled || res.selection === 8) {
+        if (res.selection === 8) {
+            await openNinjaScrollMenu(player);
+        }
+        return;
+    }
+
+    if (res.selection === 0) {
+        await openAdminPanelMenu(player);
+    } else if (res.selection === 1) {
+        giveItemSafely(player, "naruto:ninja_scroll", 1);
+        giveItemSafely(player, "naruto:jutsu_caster", 1);
+        giveItemSafely(player, "naruto:chakra_focus", 1);
+        player.sendMessage("§a[Admin] §fĐã cấp đủ 3 vật phẩm chính.");
+    } else if (res.selection === 2) {
+        giveItemSafely(player, "naruto:clan_reroll_scroll", 1);
+        player.sendMessage("§a[Admin] §fĐã cấp 1 §eCuộn Đổi Gia Tộc§f.");
+    } else if (res.selection === 3) {
+        givePhase4TestKit(player, giveItemSafely);
+        player.sendMessage("§a[Admin] §fĐã cấp gói trang bị thử nghiệm Giai đoạn 4 (Vũ khí, Thất Kiếm, Nhẫn, Giáp, Ramen, Đan Dược).");
+    } else if (res.selection === 4) {
+        unlockAllJutsusAndElementsForTest(player);
+        player.sendMessage("§a[Admin] §fĐã mở khóa đủ 5 Nguyên Tố & toàn bộ 26 Nhẫn Thuật Giai đoạn 5!");
+    } else if (res.selection === 5) {
+        addNinjaXp(player, 200, true);
+        player.sendMessage("§a[Admin] §fĐã cộng 200 XP nhiệm vụ gốc.");
+    } else if (res.selection === 6) {
+        player.setDynamicProperty(PLAYER_DP.EXAM_STATUS, "jonin_ready");
+        player.setDynamicProperty(PLAYER_DP.BOSS_KILLS, Math.max(5, Number(player.getDynamicProperty(PLAYER_DP.BOSS_KILLS) ?? 0)));
+        player.sendMessage("§a[Admin] §fĐã mở khóa điều kiện kỳ thi (Chunin/Jonin) và Boss để test thăng cấp.");
+    } else if (res.selection === 7) {
+        cleanupClanEffects(player);
+        player.removeTag(PLAYER_TAGS.CLAN_CHOSEN);
+        player.setDynamicProperty(PLAYER_DP.CLAN, "civilian");
+        player.setDynamicProperty(PLAYER_DP.SHARINGAN_STAGE, 0);
+        player.setDynamicProperty(PLAYER_DP.KEKKEI_GENKAI, "[]");
+        computeMaxChakra(player);
+        player.sendMessage("§e[Admin] §fĐã reset Gia Tộc! Mở Cuộn Bí Kíp Ninja để chọn lại miễn phí.");
+    }
 }
 
 async function openAdminPanelMenu(player) {
@@ -184,8 +294,11 @@ async function openAdminPanelMenu(player) {
     const perfMode = String(world.getDynamicProperty(WORLD_DP.PERF_MODE) ?? "normal");
     const kitMode = String(world.getDynamicProperty(WORLD_DP.STARTER_KIT_MODE) ?? "minimal");
 
+    const perfOptions = [PERF_MODE_LABELS.normal, PERF_MODE_LABELS.low_mobile];
+    const kitOptions = [STARTER_KIT_LABELS.minimal, STARTER_KIT_LABELS.standard];
+
     const form = new ModalFormData()
-        .title("Bảng Điều Khiển Admin")
+        .title("Thiết Lập Thế Giới")
         .toggle("Cho phép phá hủy block khi dùng Jutsu/Thiên tai", { defaultValue: allowBreak })
         .toggle("Bật sát thương đồng đội (Friendly Fire PvP)", { defaultValue: friendlyFire })
         .toggle("Bắt buộc quay Gacha Gia Tộc", { defaultValue: gachaOnly })
@@ -193,8 +306,8 @@ async function openAdminPanelMenu(player) {
         .toggle("Cho phép Susanoo Cấp 4 (Toàn Chân Thể)", { defaultValue: susanooPerfect })
         .toggle("Cho phép Uế Thổ Chuyển Sinh (Edo Tensei)", { defaultValue: edoEnabled })
         .toggle("Bật hệ thống 8 Thiên Tai tự nhiên", { defaultValue: disastersEnabled })
-        .dropdown("Chế độ hiệu năng hạt", ["normal", "low_mobile"], { defaultValueIndex: perfMode === "low_mobile" ? 1 : 0 })
-        .dropdown("Gói vật phẩm khởi đầu", ["minimal", "standard"], { defaultValueIndex: kitMode === "standard" ? 1 : 0 });
+        .dropdown("Chế độ hiệu năng hạt", perfOptions, { defaultValueIndex: perfMode === "low_mobile" ? 1 : 0 })
+        .dropdown("Gói vật phẩm khởi đầu", kitOptions, { defaultValueIndex: kitMode === "standard" ? 1 : 0 });
 
     const res = await form.show(player);
     if (res.canceled || !res.formValues) {
@@ -241,7 +354,7 @@ export function cycleQuickSlot(player) {
     const idx = validSlots.indexOf(currentJutsu);
     const nextJutsu = validSlots[(idx + 1) % validSlots.length];
     player.setDynamicProperty(PLAYER_DP.EQUIPPED_JUTSU, nextJutsu);
-    player.sendMessage(`§b[Ấn Ký] §fĐã chuyển sang chiêu: §e${nextJutsu}`);
+    player.sendMessage(`§b[Ấn Ký] §fĐã chuyển sang chiêu: §e${getJutsuDisplayName(nextJutsu)}`);
 }
 
 export { openClanWikiMenu };

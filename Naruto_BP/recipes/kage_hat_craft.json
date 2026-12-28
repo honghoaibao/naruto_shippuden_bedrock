@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shaped":{"description":{"identifier":"naruto:kage_hat_craft"},"tags":["crafting_table"],"pattern":[" R ","RCR"," G "],"key":{"R":{"item":"minecraft:red_wool"},"C":{"item":"naruto:chakra_crystal"},"G":{"item":"minecraft:gold_ingot"}},"result":{"item":"naruto:kage_hat","count":1}}}

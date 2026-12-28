@@ -1,0 +1,1 @@
+{"format_version":"1.26.10","minecraft:item":{"description":{"identifier":"naruto:ring_shu","menu_category":{"category":"items"}},"components":{"minecraft:display_name":{"value":"item.naruto:ring_shu.name"},"minecraft:icon":{"textures":{"default":"naruto_ring_shu"}},"minecraft:max_stack_size":1,"minecraft:hand_equipped":false}}}

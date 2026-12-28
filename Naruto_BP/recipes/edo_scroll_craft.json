@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shaped":{"description":{"identifier":"naruto:edo_scroll_craft"},"tags":["crafting_table"],"pattern":["CGC","SPS","CGC"],"key":{"C":{"item":"naruto:chakra_crystal"},"G":{"item":"minecraft:gold_ingot"},"S":{"item":"minecraft:bone"},"P":{"item":"naruto:chakra_paper"}},"result":{"item":"naruto:edo_scroll","count":1}}}

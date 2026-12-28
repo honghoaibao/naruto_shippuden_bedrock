@@ -1,6 +1,16 @@
 import { DisplaySlotId, ObjectiveSortOrder, world } from "@minecraft/server";
-import { CLAN_DISPLAY_NAMES, PLAYER_DP, PLAYER_TAGS, WORLD_DP } from "./config/constants.js";
+import {
+    CLAN_DISPLAY_NAMES,
+    ELEMENT_DISPLAY_NAMES,
+    PLAYER_DP,
+    PLAYER_TAGS,
+    WORLD_DP,
+    getDisasterDisplayName,
+    getJutsuDisplayName
+} from "./config/constants.js";
+import { getJutsuCooldownRemaining } from "./jutsus/jutsu_engine.js";
 import { getRyo } from "./currency.js";
+import { getAkatsukiRingCount } from "./items/equipment_system.js";
 import { getRankInfo } from "./rank.js";
 import { computeMaxChakra } from "./stats.js";
 import { getPlayerSettings } from "./utils/storage.js";
@@ -11,6 +21,7 @@ const SIDEBAR_OBJECTIVE_ID = "naruto_hud";
 const SIDEBAR_TITLE = "§l§6NARUTO SHIPPUDEN";
 
 let lastSidebarSignature = "";
+let lastScoreMap = new Map();
 
 export function ensureHudSidebar() {
     let objective = world.scoreboard.getObjective(SIDEBAR_OBJECTIVE_ID);
@@ -31,8 +42,12 @@ export function updatePlayerActionBar(player) {
     const maxChakra = computeMaxChakra(player);
     const chakra = Math.round(Number(player.getDynamicProperty(PLAYER_DP.CHAKRA) ?? maxChakra));
     const bar = makeProgressBar(chakra, maxChakra, 10);
-    // Chỉ hiển thị duy nhất thanh Chakra ở trên thanh máu và thanh đói
-    player.onScreenDisplay.setActionBar(`§bChakra: [${bar}] ${chakra}/${maxChakra}`);
+    const equipped = String(player.getDynamicProperty(PLAYER_DP.EQUIPPED_JUTSU) ?? "naruto:shunshin");
+    const elem = String(player.getDynamicProperty(PLAYER_DP.ACTIVE_ELEMENT) ?? "none");
+    const elemLabel = elem !== "none" ? ` §7| §e${ELEMENT_DISPLAY_NAMES[elem] ?? elem}` : "";
+    const cd = getJutsuCooldownRemaining(player.id, equipped);
+    const cdText = cd > 0 ? ` §c(${(cd / 20).toFixed(0)}s)` : "";
+    player.onScreenDisplay.setActionBar(`§bChakra: [${bar}] ${chakra}/${maxChakra}${elemLabel}${cdText}`);
 }
 
 function buildSoloSidebarEntries(player, currentTick) {
@@ -43,14 +58,14 @@ function buildSoloSidebarEntries(player, currentTick) {
     const clanBadge = player.hasTag(PLAYER_TAGS.CLAN_CHOSEN) ? clanName : `${clanName} §c[!]`;
     const ryo = getRyo(player);
     const equippedJutsu = String(player.getDynamicProperty(PLAYER_DP.EQUIPPED_JUTSU) ?? "naruto:shunshin");
-    const shortJutsu = equippedJutsu.replace("naruto:", "");
+    const jutsuLabel = getJutsuDisplayName(equippedJutsu);
     const settings = getPlayerSettings(player);
 
     const lines = [
         `§eCấp bậc: §f${rank.name}`,
         `§eGia tộc: §f${clanBadge}`,
         `§6Ryo: §f${ryo}`,
-        `§aChiêu: §f${shortJutsu}`
+        `§aChiêu: §f${jutsuLabel}`
     ];
 
     if (clanId === "nara" && getNaraDarknessCached(player.id)) {
@@ -85,12 +100,16 @@ function buildSoloSidebarEntries(player, currentTick) {
     if (bijuu > 0 && bijuuStage > 0) {
         lines.push(`§6Vĩ Thú ${bijuu}: §fC${bijuuStage}`);
     }
+    const ringCount = getAkatsukiRingCount(player);
+    if (ringCount > 0) {
+        lines.push(`§dNhẫn: §f${ringCount}/10${ringCount >= 10 ? " §c[★]" : ""}`);
+    }
 
     const activeDisaster = String(world.getDynamicProperty(WORLD_DP.ACTIVE_DISASTER) ?? "none");
     const endTick = Number(world.getDynamicProperty(WORLD_DP.DISASTER_END_TICK) ?? 0);
     if (activeDisaster !== "none" && endTick > currentTick) {
         const secLeft = Math.max(1, Math.ceil((endTick - currentTick) / 20));
-        lines.push(`§cThiên tai: §f${activeDisaster} ${secLeft}s`);
+        lines.push(`§cThiên tai: §f${getDisasterDisplayName(activeDisaster)} ${secLeft}s`);
     }
 
     const coldLevel = Math.round(Number(player.getDynamicProperty(PLAYER_DP.COLD_LEVEL) ?? 0));
@@ -110,25 +129,30 @@ function buildMultiplayerSidebarEntries(players, currentTick) {
     const activeDisaster = String(world.getDynamicProperty(WORLD_DP.ACTIVE_DISASTER) ?? "none");
     const endTick = Number(world.getDynamicProperty(WORLD_DP.DISASTER_END_TICK) ?? 0);
 
+    const rankedPlayers = players
+        .map((p) => ({
+            player: p,
+            ryo: getRyo(p),
+            rank: getRankInfo(Number(p.getDynamicProperty(PLAYER_DP.RANK_INDEX) ?? 0))
+        }))
+        .sort((a, b) => b.ryo - a.ryo)
+        .slice(0, 14);
+
     if (activeDisaster !== "none" && endTick > currentTick) {
         const secLeft = Math.max(1, Math.ceil((endTick - currentTick) / 20));
         entries.push({
-            text: `§cThiên tai: §f${activeDisaster} (${secLeft}s)`,
-            score: 999999
+            text: `§cThiên tai: §f${getDisasterDisplayName(activeDisaster)} (${secLeft}s)`,
+            score: rankedPlayers.length + 1
         });
     }
 
-    const sortedPlayers = [...players].slice(0, 14).map((p) => {
-        const rankIndex = Number(p.getDynamicProperty(PLAYER_DP.RANK_INDEX) ?? 0);
-        const rank = getRankInfo(rankIndex);
-        const ryo = getRyo(p);
-        return {
-            text: `§f${p.name} §7[§e${rank.name}§7]`,
-            score: ryo
-        };
+    rankedPlayers.forEach((entry, idx) => {
+        entries.push({
+            text: `§f${entry.player.name} §7[§e${entry.rank.name}§7] §6${entry.ryo}`,
+            score: rankedPlayers.length - idx
+        });
     });
 
-    entries.push(...sortedPlayers);
     return entries;
 }
 
@@ -163,10 +187,14 @@ export function updateSidebarHud(players, currentTick) {
     }
 
     for (const [text, score] of desiredMap.entries()) {
-        objective.setScore(text, score);
+        if (lastScoreMap.get(text) !== score) {
+            objective.setScore(text, score);
+        }
     }
+    lastScoreMap = desiredMap;
 }
 
 export function resetSidebarCache() {
     lastSidebarSignature = "";
+    lastScoreMap = new Map();
 }

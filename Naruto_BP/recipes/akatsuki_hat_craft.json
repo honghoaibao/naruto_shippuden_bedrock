@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shaped":{"description":{"identifier":"naruto:akatsuki_hat_craft"},"tags":["crafting_table"],"pattern":[" W ","WCW"," R "],"key":{"W":{"item":"minecraft:wheat"},"C":{"item":"naruto:ninja_cloth"},"R":{"item":"minecraft:white_dye"}},"result":{"item":"naruto:akatsuki_hat","count":1}}}

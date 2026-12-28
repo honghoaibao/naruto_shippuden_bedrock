@@ -1,33 +1,61 @@
+import { processChakraSprintTick, processChakraSprintToggleTick, registerChakraSprintCleanup, toggleChakraSprint } from "./combat/chakra_sprint.js";
 import { system, world } from "@minecraft/server";
-import { PLAYER_DP, PLAYER_TAGS } from "./config/constants.js";
-import { isOutOfCombat, processChakraTick } from "./chakra.js";
-import { ensureHudSidebar, resetSidebarCache, updatePlayerActionBar, updateSidebarHud } from "./hud.js";
+import {
+    PLAYER_DP,
+    PLAYER_TAGS,
+    getJutsuDisplayName
+} from "./config/constants.js";
+import {
+    consumeChakra,
+    isOutOfCombat,
+    processChakraTick,
+    tryActivateChakraFocus
+} from "./chakra.js";
+import {
+    ensureHudSidebar,
+    resetSidebarCache,
+    updatePlayerActionBar,
+    updateSidebarHud
+} from "./hud.js";
 import { addNinjaXp } from "./rank.js";
-import { cycleQuickSlot, giveStarterItems, isPlayerAdmin, openNinjaScrollMenu } from "./settings_ui.js";
+import {
+    cycleQuickSlot,
+    giveItemSafely,
+    giveStarterItems,
+    isPlayerAdmin,
+    openNinjaScrollMenu
+} from "./settings_ui.js";
 import { computeMaxChakra } from "./stats.js";
+import { findSafeTeleportSpot, isLowMobileMode } from "./utils/helpers.js";
 import { ensurePlayerProfile, ensureWorldDefaults } from "./utils/storage.js";
 import { CLANS, applyClanToPlayer } from "./clans/clan_data.js";
 import { registerClanHooks } from "./clans/clan_hooks.js";
-import { cleanupClanEffects, processAburameParasitesTick, processClanPassivesTick } from "./clans/clan_passives.js";
+import {
+    cleanupClanEffects,
+    getClanCooldownMultiplier,
+    processAburameParasitesTick,
+    processClanPassivesTick
+} from "./clans/clan_passives.js";
+import { openClanSelectionMenu } from "./clans/clan_ui.js";
+import {
+    getEquipmentCooldownMultiplier,
+    processEquipmentTick,
+    registerEquipmentComponents,
+    registerEquipmentHooks
+} from "./items/equipment_system.js";
+import {
+    castEquippedJutsu,
+    processJutsuTick,
+    registerJutsuHooks,
+    unlockAllJutsusAndElementsForTest
+} from "./jutsus/jutsu_engine.js";
 
-function markHeldItemUnbreakable(player) {
-    const inv = player.getComponent("inventory")?.container;
-    if (!inv) {
-        return;
-    }
-    const slot = player.selectedSlotIndex;
-    const item = inv.getItem(slot);
-    if (!item) {
-        return;
-    }
-    const durComp = item.getComponent("minecraft:durability");
-    if (durComp && "unbreakable" in durComp && !durComp.unbreakable) {
-        durComp.unbreakable = true;
-        inv.setItem(slot, item);
-    }
+function tryCastEquippedJutsu(player) {
+    castEquippedJutsu(player, system.currentTick);
 }
 
 system.beforeEvents.startup.subscribe((event) => {
+    registerEquipmentComponents(event.itemComponentRegistry);
     event.itemComponentRegistry.registerCustomComponent("naruto:ninja_scroll_use", {
         onUse(ev) {
             const source = ev.source;
@@ -35,7 +63,6 @@ system.beforeEvents.startup.subscribe((event) => {
                 return;
             }
             system.run(() => {
-                markHeldItemUnbreakable(source);
                 ensurePlayerProfile(source);
                 openNinjaScrollMenu(source);
             });
@@ -49,14 +76,38 @@ system.beforeEvents.startup.subscribe((event) => {
                 return;
             }
             system.run(() => {
-                markHeldItemUnbreakable(source);
                 ensurePlayerProfile(source);
                 if (source.isSneaking) {
                     cycleQuickSlot(source);
                 } else {
-                    const equipped = String(source.getDynamicProperty(PLAYER_DP.EQUIPPED_JUTSU) ?? "naruto:shunshin");
-                    source.sendMessage(`§b[Jutsu] §fChiêu đang chọn: §e${equipped}`);
+                    tryCastEquippedJutsu(source);
                 }
+            });
+        }
+    });
+
+    event.itemComponentRegistry.registerCustomComponent("naruto:chakra_focus_use", {
+        onUse(ev) {
+            const source = ev.source;
+            if (source?.typeId !== "minecraft:player") {
+                return;
+            }
+            system.run(() => {
+                ensurePlayerProfile(source);
+                tryActivateChakraFocus(source, system.currentTick);
+            });
+        }
+    });
+
+    event.itemComponentRegistry.registerCustomComponent("naruto:clan_reroll_scroll_use", {
+        onUse(ev) {
+            const source = ev.source;
+            if (source?.typeId !== "minecraft:player") {
+                return;
+            }
+            system.run(() => {
+                ensurePlayerProfile(source);
+                openClanSelectionMenu(source, false);
             });
         }
     });
@@ -68,13 +119,39 @@ world.afterEvents.worldLoad.subscribe(() => {
         resetSidebarCache();
         ensureHudSidebar();
         registerClanHooks();
+        registerEquipmentHooks();
+        registerJutsuHooks();registerChakraSprintCleanup();system.runInterval(()=>{const t=system.currentTick;for(const p of world.getAllPlayers()){processChakraSprintToggleTick(p,t);}},2);
 
         for (const player of world.getAllPlayers()) {
             ensurePlayerProfile(player);
             giveStarterItems(player, true);
         }
 
-        // Interval 10 ticks (0.5s): hồi Chakra & cập nhật HUD
+        const initializedPlayers = new Set();
+        world.afterEvents.playerLeave.subscribe((ev) => {
+            initializedPlayers.delete(ev.playerId);
+        });
+        const ensureProfileOnce = (player) => {
+            if (!initializedPlayers.has(player.id)) {
+                ensurePlayerProfile(player);
+                initializedPlayers.add(player.id);
+            }
+        };
+        // Interval 10 ticks (0.5s): hồi Chakra (tối ưu cache profile)
+        system.runInterval(() => {
+            const currentTick = system.currentTick;
+            const players = world.getAllPlayers();
+            for (const player of players) {
+                if (!player?.isValid) {
+                    continue;
+                }
+                ensureProfileOnce(player);
+                processChakraTick(player, currentTick);processChakraSprintTick(player, currentTick);
+            }
+            processJutsuTick(currentTick);
+        }, 10);
+
+        // Interval 20 ticks (1s): Actionbar, Sidebar HUD, nội tại 12 Gia Tộc & ký sinh Aburame
         system.runInterval(() => {
             const currentTick = system.currentTick;
             const players = world.getAllPlayers();
@@ -83,23 +160,12 @@ world.afterEvents.worldLoad.subscribe(() => {
                     continue;
                 }
                 ensurePlayerProfile(player);
-                processChakraTick(player, currentTick);
                 updatePlayerActionBar(player);
-            }
-            updateSidebarHud(players, currentTick);
-        }, 10);
-
-        // Interval 20 ticks (1s): nội tại 12 Gia Tộc & ký sinh Aburame (đúng ngân sách hiệu năng 26.10)
-        system.runInterval(() => {
-            const currentTick = system.currentTick;
-            for (const player of world.getAllPlayers()) {
-                if (!player?.isValid) {
-                    continue;
-                }
-                ensurePlayerProfile(player);
                 const inCombat = !isOutOfCombat(player.id, currentTick);
                 processClanPassivesTick(player, currentTick, inCombat);
+                processEquipmentTick(player, currentTick);
             }
+            updateSidebarHud(players, currentTick);
             processAburameParasitesTick();
         }, 20);
     });
@@ -112,12 +178,11 @@ world.afterEvents.playerSpawn.subscribe((ev) => {
     }
     system.run(() => {
         ensureWorldDefaults();
-        const isFirstTime = player.getDynamicProperty(PLAYER_DP.INITIALIZED) !== true;
         ensurePlayerProfile(player);
-        if (isFirstTime || ev.initialSpawn) {
+        if (ev.initialSpawn) {
             giveStarterItems(player, true);
-            if (isFirstTime || !player.hasTag(PLAYER_TAGS.CLAN_CHOSEN)) {
-                player.sendMessage("§a[Naruto Shippuden] §fHãy mở §eCuộn Bí Kíp Ninja §fđể chọn hoặc quay §bGia Tộc§f đầu tiên của bạn!");
+            if (!player.hasTag(PLAYER_TAGS.CLAN_CHOSEN)) {
+                player.sendMessage("§a[Naruto Shippuden] §fHãy dùng §eCuộn Bí Kíp Ninja §fđể chọn hoặc quay §bGia Tộc§f đầu tiên của bạn!");
             }
         }
     });
@@ -129,7 +194,7 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
         return;
     }
 
-    if (ev.id === "naruto:starter") {
+    if (ev.id === "naruto:chakra_sprint") { system.run(() => { ensurePlayerProfile(source); toggleChakraSprint(source); }); return; } if (ev.id === "naruto:starter") {
         system.run(() => {
             ensurePlayerProfile(source);
             giveStarterItems(source, true);
@@ -138,7 +203,18 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
         return;
     }
 
-    // Các lệnh test nhanh dành cho Operator / tag naruto_admin
+    if (ev.id === "naruto:give_reroll") {
+        system.run(() => {
+            if (!isPlayerAdmin(source)) {
+                source.sendMessage("§c[Admin] §fCần quyền Operator hoặc tag 'naruto_admin'.");
+                return;
+            }
+            giveItemSafely(source, "naruto:clan_reroll_scroll", 1);
+            source.sendMessage("§a[Admin] §fĐã nhận 1 §eCuộn Đổi Gia Tộc§f.");
+        });
+        return;
+    }
+
     if (ev.id === "naruto:clan_reset") {
         system.run(() => {
             if (!isPlayerAdmin(source)) {
@@ -152,7 +228,7 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
             source.setDynamicProperty(PLAYER_DP.SHARINGAN_STAGE, 0);
             source.setDynamicProperty(PLAYER_DP.KEKKEI_GENKAI, "[]");
             computeMaxChakra(source);
-            source.sendMessage("§e[Test] §fĐã reset Gia Tộc! Mở Cuộn Bí Kíp Ninja để chọn/quay lại miễn phí.");
+            source.sendMessage("§e[Admin] §fĐã reset Gia Tộc! Mở Cuộn Bí Kíp Ninja để chọn/quay lại miễn phí.");
         });
         return;
     }
@@ -165,7 +241,8 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
             }
             const clanId = String(ev.message ?? "").trim().toLowerCase();
             if (!CLANS[clanId]) {
-                source.sendMessage(`§c[Test] §fMã tộc không hợp lệ. Chọn: ${Object.keys(CLANS).join(", ")}`);
+                const list = Object.values(CLANS).map((c) => `${c.name} (${c.id})`).join(", ");
+                source.sendMessage(`§c[Admin] §fMã tộc không hợp lệ. Chọn: ${list}`);
                 return;
             }
             ensurePlayerProfile(source);
@@ -173,7 +250,20 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
             const clan = applyClanToPlayer(source, clanId);
             const maxC = computeMaxChakra(source);
             source.setDynamicProperty(PLAYER_DP.CHAKRA, maxC);
-            source.sendMessage(`§a[Test] §fĐã gán gia tộc: §e${clan.name} §7(Max Chakra: ${maxC})`);
+            source.sendMessage(`§a[Admin] §fĐã gán gia tộc: §e${clan.name} §7(Max Chakra: ${maxC})`);
+        });
+        return;
+    }
+
+    if (ev.id === "naruto:unlock_jutsus") {
+        system.run(() => {
+            if (!isPlayerAdmin(source)) {
+                source.sendMessage("§c[Admin] §fCần quyền Operator hoặc tag 'naruto_admin'.");
+                return;
+            }
+            ensurePlayerProfile(source);
+            unlockAllJutsusAndElementsForTest(source);
+            source.sendMessage("§a[Admin] §fĐã mở khóa đủ 5 Nguyên Tố & toàn bộ 26 Nhẫn Thuật!");
         });
         return;
     }
@@ -187,7 +277,7 @@ system.afterEvents.scriptEventReceive.subscribe((ev) => {
             const amount = Math.max(1, parseInt(String(ev.message ?? "150"), 10) || 150);
             ensurePlayerProfile(source);
             addNinjaXp(source, amount, true);
-            source.sendMessage(`§a[Test] §fĐã cộng XP nhiệm vụ gốc ${amount} (áp dụng hệ số tộc nếu có).`);
+            source.sendMessage(`§a[Admin] §fĐã cộng ${amount} XP nhiệm vụ gốc (đã tính hệ số tộc nếu có).`);
         });
     }
 });

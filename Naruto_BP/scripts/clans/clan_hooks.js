@@ -1,7 +1,15 @@
 import { system, world } from "@minecraft/server";
 import { PLAYER_DP, WORLD_DP } from "../config/constants.js";
 import { markCombatActivity } from "../chakra.js";
-import { checkUchihaSharinganAwakening, getPlayerClanId, getPlayerHungerValue, applyHungerDelta, registerAburameParasite } from "./clan_passives.js";
+import { addNinjaXp } from "../rank.js";
+import { isLowMobileMode } from "../utils/helpers.js";
+import {
+    applyHungerDelta,
+    checkUchihaSharinganAwakening,
+    getPlayerClanId,
+    getPlayerHungerValue,
+    registerAburameParasite
+} from "./clan_passives.js";
 
 let hooksRegistered = false;
 const guardedDamageSet = new Set();
@@ -21,6 +29,60 @@ const SWORD_KUNAI_TOKENS = [
     "kusanagi",
     "scythe"
 ];
+
+const FOOD_NUTRITION_MAP = {
+    "minecraft:cooked_beef": 8,
+    "minecraft:cooked_porkchop": 8,
+    "minecraft:pumpkin_pie": 8,
+    "minecraft:rabbit_stew": 10,
+    "minecraft:golden_carrot": 6,
+    "minecraft:cooked_mutton": 6,
+    "minecraft:cooked_chicken": 6,
+    "minecraft:cooked_salmon": 6,
+    "minecraft:mushroom_stew": 6,
+    "minecraft:suspicious_stew": 6,
+    "minecraft:beetroot_soup": 6,
+    "minecraft:honey_bottle": 6,
+    "minecraft:bread": 5,
+    "minecraft:cooked_cod": 5,
+    "minecraft:cooked_rabbit": 5,
+    "minecraft:baked_potato": 5,
+    "minecraft:apple": 4,
+    "minecraft:golden_apple": 4,
+    "minecraft:enchanted_golden_apple": 4,
+    "minecraft:chorus_fruit": 4,
+    "minecraft:carrot": 3,
+    "minecraft:beef": 3,
+    "minecraft:porkchop": 3,
+    "minecraft:cookie": 2,
+    "minecraft:melon_slice": 2,
+    "minecraft:sweet_berries": 2,
+    "minecraft:glow_berries": 2,
+    "minecraft:chicken": 2,
+    "minecraft:mutton": 2,
+    "minecraft:rabbit": 3,
+    "minecraft:cod": 2,
+    "minecraft:salmon": 2,
+    "minecraft:tropical_fish": 1,
+    "minecraft:beetroot": 1,
+    "minecraft:dried_kelp": 1
+};
+
+const BOSS_ENTITY_IDS = new Set([
+    "minecraft:wither",
+    "minecraft:ender_dragon",
+    "minecraft:warden"
+]);
+
+function getFoodNutrition(itemId) {
+    if (itemId in FOOD_NUTRITION_MAP) {
+        return FOOD_NUTRITION_MAP[itemId];
+    }
+    if (itemId.includes("ramen") || itemId.includes("dango")) {
+        return 6;
+    }
+    return 0;
+}
 
 function isBladeOrKunai(itemStack) {
     if (!itemStack) {
@@ -49,7 +111,6 @@ function safeApplyAdjustedDamage(ev, hurtEntity, newDamage, cause, damagingEntit
     try {
         ev.damage = finalDmg;
     } catch {
-        // Fallback nếu runtime báo damage là getter-only: hủy event gốc rồi gây sát thương mới trong system.run
         if (guardedDamageSet.has(hurtEntity.id)) {
             return;
         }
@@ -90,7 +151,6 @@ export function registerClanHooks() {
     }
     hooksRegistered = true;
 
-    // 1. world.beforeEvents.entityHurt (chuẩn @minecraft/server@2.6.0)
     world.beforeEvents.entityHurt.subscribe((ev) => {
         const hurtEntity = ev.hurtEntity;
         if (!hurtEntity?.isValid || guardedDamageSet.has(hurtEntity.id)) {
@@ -101,7 +161,7 @@ export function registerClanHooks() {
         const attacker = ev.damageSource?.damagingEntity;
         const currentTick = system.currentTick;
 
-        // Chặn Friendly Fire PvP khi thế giới đang tắt friendly_fire
+        // Chặn Friendly Fire PvP (bao gồm cả projectile)
         if (hurtEntity.typeId === "minecraft:player" && attacker?.typeId === "minecraft:player" && hurtEntity.id !== attacker.id) {
             const allowFf = Boolean(world.getDynamicProperty(WORLD_DP.FRIENDLY_FIRE));
             if (!allowFf) {
@@ -113,15 +173,22 @@ export function registerClanHooks() {
         let dmg = ev.damage;
         let changed = false;
 
-        // --- Xử lý nội tại PHÒNG THỦ khi người chơi nhận sát thương ---
         if (hurtEntity.typeId === "minecraft:player") {
             const defClan = getPlayerClanId(hurtEntity);
             markCombatActivity(hurtEntity.id, currentTick);
 
-            // Aburame: Miễn nhiễm độc & giảm 40% sát thương nhện nhẹ
             if (defClan === "aburame") {
                 if (cause === "poison") {
                     ev.cancel = true;
+                    system.run(() => {
+                        if (hurtEntity?.isValid) {
+                            try {
+                                hurtEntity.removeEffect("poison");
+                            } catch {
+                                // Bỏ qua
+                            }
+                        }
+                    });
                     return;
                 }
                 if (cause === "entityattack" && isSpiderEntity(attacker)) {
@@ -129,12 +196,11 @@ export function registerClanHooks() {
                     changed = true;
                 }
                 if (cause === "fire" || cause === "firetick" || cause === "lava" || cause === "campfire") {
-                    dmg *= 1.15; // Nhạy cảm lửa +15%
+                    dmg *= 1.15;
                     changed = true;
                 }
             }
 
-            // Kaguya: -30% dmg rơi, -15% dmg cận chiến
             if (defClan === "kaguya") {
                 if (cause === "fall") {
                     dmg *= 0.70;
@@ -146,31 +212,26 @@ export function registerClanHooks() {
             }
         }
 
-        // --- Xử lý nội tại TẤN CÔNG khi người chơi gây sát thương cận chiến ---
         if (attacker?.typeId === "minecraft:player" && cause === "entityattack") {
             const atkClan = getPlayerClanId(attacker);
             markCombatActivity(attacker.id, currentTick);
 
-            // Chỉ số Thể Thuật: +0.2 dmg cận chiến mỗi điểm
             const statTai = Number(attacker.getDynamicProperty(PLAYER_DP.STAT_TAI) ?? 0);
             if (statTai > 0) {
                 dmg += statTai * 0.2;
                 changed = true;
             }
 
-            // Hatake: +15% sát thương kiếm / kunai
             if (atkClan === "hatake" && isBladeOrKunai(getHeldItem(attacker))) {
                 dmg *= 1.15;
                 changed = true;
             }
 
-            // Nara: -10% sát thương cận chiến
             if (atkClan === "nara") {
                 dmg *= 0.90;
                 changed = true;
             }
 
-            // Akimichi: Đổi điểm đói lấy sức mạnh cận chiến khổng lồ
             if (atkClan === "akimichi") {
                 const hunger = getPlayerHungerValue(attacker).value;
                 if (hunger >= 16) {
@@ -191,7 +252,6 @@ export function registerClanHooks() {
         }
     });
 
-    // 2. world.afterEvents.entityHitEntity: Hiệu ứng đặc trưng khi đánh trúng
     world.afterEvents.entityHitEntity.subscribe((ev) => {
         const attacker = ev.damagingEntity;
         const target = ev.hitEntity;
@@ -201,96 +261,82 @@ export function registerClanHooks() {
         const clan = getPlayerClanId(attacker);
         const heldItem = getHeldItem(attacker);
 
-        // Không đánh đồng đội khi tắt Friendly Fire
         if (target.typeId === "minecraft:player" && !Boolean(world.getDynamicProperty(WORLD_DP.FRIENDLY_FIRE))) {
             return;
         }
 
-        // Hyuga: Tay không gây +4 dmg & rút 8 Chakra địch
         if (clan === "hyuga" && !heldItem) {
             safeDealBonusDamage(target, 4, attacker);
             if (target.typeId === "minecraft:player") {
                 const targetChakra = Number(target.getDynamicProperty(PLAYER_DP.CHAKRA) ?? 0);
                 target.setDynamicProperty(PLAYER_DP.CHAKRA, Math.max(0, targetChakra - 8));
             }
-            try {
-                target.dimension.spawnParticle("minecraft:endrod", {
-                    x: target.location.x,
-                    y: target.location.y + 1.0,
-                    z: target.location.z
-                });
-            } catch {
-                // Bỏ qua lỗi hạt
+            if (!isLowMobileMode()) {
+                try {
+                    target.dimension.spawnParticle("minecraft:endrod", {
+                        x: target.location.x,
+                        y: target.location.y + 1.0,
+                        z: target.location.z
+                    });
+                } catch {
+                    // Bỏ qua lỗi hạt
+                }
             }
         }
 
-        // Aburame: 25% tỉ lệ ký sinh hút 5 Chakra/s trong 3s
         if (clan === "aburame" && Math.random() < 0.25) {
             registerAburameParasite(target, attacker);
         }
     });
 
-    // 3. world.afterEvents.entityDie: Đếm tổng kills & kiểm tra thức tỉnh Sharingan Uchiha
     world.afterEvents.entityDie.subscribe((ev) => {
         const killer = ev.damageSource?.damagingEntity;
+        const dead = ev.deadEntity;
         if (!killer?.isValid || killer.typeId !== "minecraft:player") {
             return;
         }
         const prevKills = Number(killer.getDynamicProperty(PLAYER_DP.KILLS_TOTAL) ?? 0);
         killer.setDynamicProperty(PLAYER_DP.KILLS_TOTAL, prevKills + 1);
+
+        // Thưởng XP sinh tồn khi hạ mob/boss để người chơi tiến triển tự nhiên
+        const deadId = String(dead?.typeId ?? "");
+        const xpReward = BOSS_ENTITY_IDS.has(deadId) ? 25 : 5;
+        addNinjaXp(killer, xpReward, false);
+
         checkUchihaSharinganAwakening(killer);
     });
 
-    // 4. world.afterEvents.itemCompleteUse: Thức ăn cho Senju (+25% hồi máu) & Akimichi (1.4x độ no)
     world.afterEvents.itemCompleteUse.subscribe((ev) => {
         const source = ev.source;
         if (!source?.isValid || source.typeId !== "minecraft:player") {
             return;
         }
-        const itemId = String(ev.itemStack?.typeId ?? "");
-        // Lọc các item thức ăn thông thường / thức ăn Naruto
-        const isLikelyFood =
-            itemId.includes("ramen") ||
-            itemId.includes("dango") ||
-            itemId.includes("bread") ||
-            itemId.includes("beef") ||
-            itemId.includes("porkchop") ||
-            itemId.includes("chicken") ||
-            itemId.includes("mutton") ||
-            itemId.includes("rabbit") ||
-            itemId.includes("cod") ||
-            itemId.includes("salmon") ||
-            itemId.includes("apple") ||
-            itemId.includes("carrot") ||
-            itemId.includes("potato") ||
-            itemId.includes("cookie") ||
-            itemId.includes("pie") ||
-            itemId.includes("stew") ||
-            itemId.includes("berry") ||
-            itemId.includes("melon") ||
-            itemId.includes("kelp");
-
-        if (!isLikelyFood) {
+        const itemId = String(ev.itemStack?.typeId ?? "").toLowerCase();
+        const nutrition = getFoodNutrition(itemId);
+        if (nutrition <= 0) {
             return;
         }
 
         const clan = getPlayerClanId(source);
         if (clan === "senju") {
+            const healBonus = Math.max(1, Math.round(nutrition * 0.25));
             const hpComp = source.getComponent("minecraft:health");
             if (hpComp && hpComp.currentValue < hpComp.effectiveMax) {
-                hpComp.setCurrentValue(Math.min(hpComp.effectiveMax, hpComp.currentValue + 2));
+                hpComp.setCurrentValue(Math.min(hpComp.effectiveMax, hpComp.currentValue + healBonus));
             }
         } else if (clan === "akimichi") {
-            // Cộng thêm 40% độ no ước tính (+2 điểm đói bonus)
-            applyHungerDelta(source, 2);
-            try {
-                source.dimension.spawnParticle("minecraft:villager_happy", {
-                    x: source.location.x,
-                    y: source.location.y + 1.2,
-                    z: source.location.z
-                });
-            } catch {
-                // Bỏ qua lỗi hạt
+            const hungerBonus = Math.max(1, Math.round(nutrition * 0.4));
+            applyHungerDelta(source, hungerBonus);
+            if (!isLowMobileMode()) {
+                try {
+                    source.dimension.spawnParticle("minecraft:villager_happy", {
+                        x: source.location.x,
+                        y: source.location.y + 1.2,
+                        z: source.location.z
+                    });
+                } catch {
+                    // Bỏ qua lỗi hạt
+                }
             }
         }
     });

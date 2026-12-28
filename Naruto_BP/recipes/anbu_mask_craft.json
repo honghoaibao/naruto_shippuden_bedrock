@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shaped":{"description":{"identifier":"naruto:anbu_mask_craft"},"tags":["crafting_table"],"pattern":["C C","CWC"," C "],"key":{"C":{"item":"naruto:chakra_iron_ingot"},"W":{"item":"minecraft:white_dye"}},"result":{"item":"naruto:anbu_mask","count":1}}}

@@ -1,6 +1,6 @@
 import { PLAYER_DP } from "./config/constants.js";
 import { computeMaxChakra, getChakraCostMultiplier } from "./stats.js";
-import { clamp } from "./utils/helpers.js";
+import { clamp, isLowMobileMode } from "./utils/helpers.js";
 import {
     getClanChakraRegenMultiplier,
     getClanExhaustionTicks,
@@ -9,6 +9,7 @@ import {
 
 const lastCombatTickMap = new Map();
 const wasSleepingMap = new Map();
+const focusBurstCooldownMap = new Map();
 
 export function markCombatActivity(playerId, tick) {
     lastCombatTickMap.set(playerId, tick);
@@ -59,6 +60,48 @@ export function restoreChakra(player, amount) {
     return next - current;
 }
 
+export function tryActivateChakraFocus(player, currentTick) {
+    if (!player?.isValid) {
+        return false;
+    }
+    const readyTick = focusBurstCooldownMap.get(player.id) ?? 0;
+    if (currentTick < readyTick) {
+        const secLeft = ((readyTick - currentTick) / 20).toFixed(1);
+        player.sendMessage(`§e[Ngọc Chakra] §fĐang hồi chiêu (${secLeft}s).`);
+        return false;
+    }
+
+    const maxChakra = computeMaxChakra(player);
+    const current = Number(player.getDynamicProperty(PLAYER_DP.CHAKRA) ?? 0);
+    if (current >= maxChakra) {
+        player.sendMessage("§b[Ngọc Chakra] §fChakra của bạn đã đầy!");
+        return false;
+    }
+
+    const statMed = Number(player.getDynamicProperty(PLAYER_DP.STAT_MED) ?? 0);
+    const regenMult = getClanChakraRegenMultiplier(player);
+    const burst = Math.round((25 + statMed * 1.5) * regenMult);
+    const gained = restoreChakra(player, burst);
+    focusBurstCooldownMap.set(player.id, currentTick + 100); // 5 giây cooldown
+
+    player.addEffect("regeneration", 40, { amplifier: 0, showParticles: false });
+    try {
+        player.playSound("random.orb", { volume: 0.7, pitch: 1.3 });
+        if (!isLowMobileMode()) {
+            player.dimension.spawnParticle("minecraft:villager_happy", {
+                x: player.location.x,
+                y: player.location.y + 1.1,
+                z: player.location.z
+            });
+        }
+    } catch {
+        // Bỏ qua lỗi âm thanh/hạt
+    }
+
+    player.sendMessage(`§b[Ngọc Chakra] §fTập trung thành công! Hồi §a+${Math.round(gained)} Chakra§f.`);
+    return true;
+}
+
 export function processChakraTick(player, currentTick) {
     if (!player?.isValid) {
         return;
@@ -83,8 +126,11 @@ export function processChakraTick(player, currentTick) {
     const current = Number(player.getDynamicProperty(PLAYER_DP.CHAKRA) ?? maxChakra);
     const statMed = Number(player.getDynamicProperty(PLAYER_DP.STAT_MED) ?? 0);
     const regenMult = getClanChakraRegenMultiplier(player);
+    const outOfCombat = isOutOfCombat(player.id, currentTick);
 
-    const isSneakingStill = player.isSneaking && Math.hypot(player.getVelocity().x, player.getVelocity().z) < 0.08;
+    const vel = player.getVelocity();
+    const isStillOnGround = player.isOnGround !== false && Math.hypot(vel.x, vel.z) < 0.08;
+    const isSneakingStill = player.isSneaking && isStillOnGround && outOfCombat;
     const heldItem = player.getComponent("inventory")?.container?.getItem(player.selectedSlotIndex);
     const holdingFocus = heldItem?.typeId === "naruto:chakra_focus";
 
@@ -93,18 +139,24 @@ export function processChakraTick(player, currentTick) {
         const gain = Math.round((6 + medBonus) * regenMult);
         if (current < maxChakra) {
             restoreChakra(player, gain);
-            player.dimension.spawnParticle("minecraft:villager_happy", {
-                x: player.location.x,
-                y: player.location.y + 1.0,
-                z: player.location.z
-            });
+            if (!isLowMobileMode()) {
+                try {
+                    player.dimension.spawnParticle("minecraft:villager_happy", {
+                        x: player.location.x,
+                        y: player.location.y + 1.0,
+                        z: player.location.z
+                    });
+                } catch {
+                    // Bỏ qua lỗi hạt
+                }
+            }
         }
         return;
     }
 
-    if (isOutOfCombat(player.id, currentTick) && current < maxChakra) {
+    if (outOfCombat && current < maxChakra) {
         const passiveGain = Math.max(1, Math.round(1 * regenMult));
-        // Uzumaki nhận nhịp bonus +25% đều đặn mỗi chu kỳ 1s
+        // Uzumaki nhận nhịp bonus thêm mỗi 2 giây (40 ticks)
         if (regenMult > 1 && currentTick % 40 === 0) {
             restoreChakra(player, passiveGain + 1);
         } else {

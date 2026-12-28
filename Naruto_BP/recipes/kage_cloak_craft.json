@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shaped":{"description":{"identifier":"naruto:kage_cloak_craft"},"tags":["crafting_table"],"pattern":["R R","RCR","WWW"],"key":{"R":{"item":"minecraft:red_wool"},"C":{"item":"naruto:chakra_crystal"},"W":{"item":"minecraft:white_wool"}},"result":{"item":"naruto:kage_cloak","count":1}}}

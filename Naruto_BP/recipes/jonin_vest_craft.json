@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shaped":{"description":{"identifier":"naruto:jonin_vest_craft"},"tags":["crafting_table"],"pattern":["N N","NGN","NNN"],"key":{"N":{"item":"naruto:ninja_cloth"},"G":{"item":"minecraft:green_dye"}},"result":{"item":"naruto:jonin_vest","count":1}}}
